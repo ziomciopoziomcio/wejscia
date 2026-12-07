@@ -1,0 +1,77 @@
+{{define "dashboard_partial"}}
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+  <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Aktualnie w szkole</div>
+    <div class="text-3xl font-extrabold text-emerald-600 mt-1">{{len .Occupancy}}</div>
+    <div class="text-xs text-slate-400 mt-1">osób z aktywnym wejściem dzisiaj</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ostatnie skany (dzisiaj)</div>
+    <div class="text-3xl font-extrabold text-slate-900 mt-1">{{len .RecentLogs}}</div>
+    <div class="text-xs text-slate-400 mt-1">najnowsze zdarzenia ze wszystkich terminali</div>
+  </div>
+  <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Terminale online</div>
+    <div class="text-3xl font-extrabold text-slate-900 mt-1">{{.OnlineTerminals}} / {{.TotalTerminals}}</div>
+    <div class="text-xs text-slate-400 mt-1">aktywnych punktów skanowania</div>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+      <h2 class="font-semibold text-slate-900">Aktualnie w budynku szkoły</h2>
+      <span class="text-xs text-slate-500">{{len .Occupancy}} osób</span>
+    </div>
+    <div class="divide-y divide-slate-100 max-h-[480px] overflow-y-auto">
+      {{range .Occupancy}}
+      <div class="px-5 py-3 flex items-center justify-between text-sm">
+        <div>
+          <div class="font-medium text-slate-900">{{.PersonName}}</div>
+          <div class="text-xs text-slate-500">{{personTypePL .PersonType}} {{if .ClassName}}• Klasa: {{.ClassName}}{{end}}</div>
+        </div>
+        <div class="text-xs font-mono text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md">
+          od {{formatTime .EnteredAt}}
+        </div>
+      </div>
+      {{else}}
+      <div class="px-5 py-8 text-center text-sm text-slate-400">Brak osób aktualnie w budynku.</div>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+      <h2 class="font-semibold text-slate-900">Ostatnie skany</h2>
+      <span class="text-xs text-slate-500">na żywo</span>
+    </div>
+    <div class="divide-y divide-slate-100 max-h-[480px] overflow-y-auto">
+      {{range .RecentLogs}}
+      <div class="px-5 py-3 flex items-center justify-between text-sm">
+        <div>
+          <div class="font-medium text-slate-900">{{.PersonName}}</div>
+          <div class="text-xs text-slate-500">
+            {{personTypePL .PersonType}} {{if .ClassName}}• {{.ClassName}}{{end}} {{if .Terminal}}• {{.Terminal}}{{end}}
+          </div>
+          {{if eq .Status "DENIED"}}
+          <div class="text-xs text-rose-600 mt-0.5">{{.DenyReason}}</div>
+          {{end}}
+        </div>
+        <div class="text-right">
+          {{if eq .Status "ALLOWED"}}
+            <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold {{if eq .Direction "IN"}}bg-emerald-100 text-emerald-800{{else}}bg-sky-100 text-sky-800{{end}}">
+              {{directionPL .Direction}} OK
+            </span>
+          {{else}}
+            <span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-rose-100 text-rose-800">ODMOWA</span>
+          {{end}}
+          <div class="text-xs font-mono text-slate-400 mt-1">{{formatTime .ScannedAt}}</div>
+        </div>
+      </div>
+      {{else}}
+      <div class="px-5 py-8 text-center text-sm text-slate-400">Brak zarejestrowanych skanów.</div>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}

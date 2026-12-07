@@ -1,0 +1,17 @@
+{{define "title"}}Pulpit — OSM Sosnowa{{end}}
+{{define "content"}}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Pulpit obecności</h1>
+    <p class="text-sm text-slate-500">Podgląd na żywo osób aktualnie przebywających w budynku oraz ostatnich skanów.</p>
+  </div>
+  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+    Odświeżanie co 10 s
+  </span>
+</div>
+
+<div hx-get="/partials/dashboard" hx-trigger="every 10s" hx-swap="innerHTML">
+  {{template "dashboard_partial" .}}
+</div>
+{{end}}

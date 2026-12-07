@@ -1,0 +1,48 @@
+{{define "title"}}Klasy — OSM Sosnowa{{end}}
+{{define "content"}}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Klasy i grupy</h1>
+    <p class="text-sm text-slate-500">Zarządzaj uczniami, rodzicami, kartami QR oraz uprawnieniami klasowymi.</p>
+  </div>
+</div>
+
+{{if .User.IsAdmin}}
+<form method="POST" action="/klasy" class="bg-white rounded-xl border border-slate-200 p-4 mb-6 shadow-sm flex flex-col sm:flex-row gap-3 items-end">
+  <div class="flex-1 w-full">
+    <label class="block text-xs font-medium text-slate-600 mb-1">Nazwa klasy / grupy</label>
+    <input type="text" name="name" required placeholder="np. 1A lub Klasa fortepianu - Kowalski" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+  </div>
+  <div class="flex-1 w-full">
+    <label class="block text-xs font-medium text-slate-600 mb-1">Opis (opcjonalnie)</label>
+    <input type="text" name="description" placeholder="np. Klasa ogólna" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+  </div>
+  <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 whitespace-nowrap">
+    + Dodaj klasę
+  </button>
+</form>
+{{end}}
+
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+  {{range .Classes}}
+  <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:border-slate-300 transition flex flex-col justify-between">
+    <div>
+      <h2 class="text-lg font-bold text-slate-900">{{.Name}}</h2>
+      <p class="text-xs text-slate-500 mt-1">{{if .Description}}{{.Description}}{{else}}Brak opisu{{end}}</p>
+    </div>
+    <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+      <a href="/klasy/{{.ID}}" class="text-sm font-semibold text-emerald-700 hover:text-emerald-800">Otwórz klasę &rarr;</a>
+      {{if $.User.IsAdmin}}
+      <form method="POST" action="/klasy/{{.ID}}/usun" onsubmit="return confirm('Czy na pewno usunąć klasę {{.Name}} wraz z uczniami?');">
+        <button type="submit" class="text-xs text-rose-600 hover:text-rose-700">Usuń</button>
+      </form>
+      {{end}}
+    </div>
+  </div>
+  {{else}}
+  <div class="col-span-full bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+    Brak przypisanych klas.
+  </div>
+  {{end}}
+</div>
+{{end}}

@@ -1,0 +1,135 @@
+{{define "title"}}Logi i obecność — OSM Sosnowa{{end}}
+{{define "content"}}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Logi wejść i wyjść • Paseczek obecności</h1>
+    <p class="text-sm text-slate-500">Przeglądaj historię skanów, oś czasu obecności klasy oraz eksportuj dane do CSV.</p>
+  </div>
+  <a href="/logi/export.csv?date={{.FilterDate}}&class_id={{.FilterClassID}}&person_type={{.FilterPersonType}}&status={{.FilterStatus}}&q={{.FilterSearch}}"
+     class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 whitespace-nowrap">
+    Eksportuj CSV
+  </a>
+</div>
+
+<!-- Filters -->
+<form method="GET" action="/logi" class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-6 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
+  <div>
+    <label class="block text-xs text-slate-500 mb-1">Data</label>
+    <input type="date" name="date" value="{{.FilterDate}}" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+  </div>
+  <div>
+    <label class="block text-xs text-slate-500 mb-1">Klasa</label>
+    <select name="class_id" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+      <option value="0">Wszystkie klasy</option>
+      {{range .Classes}}
+      <option value="{{.ID}}" {{if eq $.FilterClassID .ID}}selected{{end}}>{{.Name}}</option>
+      {{end}}
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs text-slate-500 mb-1">Osoba</label>
+    <select name="person_type" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+      <option value="">Wszyscy</option>
+      <option value="STUDENT" {{if eq .FilterPersonType "STUDENT"}}selected{{end}}>Uczeń</option>
+      <option value="PARENT" {{if eq .FilterPersonType "PARENT"}}selected{{end}}>Rodzic</option>
+      <option value="GUEST" {{if eq .FilterPersonType "GUEST"}}selected{{end}}>Gość</option>
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs text-slate-500 mb-1">Status</label>
+    <select name="status" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+      <option value="">Wszystkie</option>
+      <option value="ALLOWED" {{if eq .FilterStatus "ALLOWED"}}selected{{end}}>Dozwolone</option>
+      <option value="DENIED" {{if eq .FilterStatus "DENIED"}}selected{{end}}>Odmowa</option>
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs text-slate-500 mb-1">Szukaj nazwiska</label>
+    <input type="text" name="q" value="{{.FilterSearch}}" placeholder="Imię lub nazwisko..." class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+  </div>
+  <div>
+    <button type="submit" class="w-full px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700">Filtruj</button>
+  </div>
+</form>
+
+<!-- Visual Attendance Timeline ("Paseczek obecności") -->
+{{if gt .FilterClassID 0}}
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-6">
+  <div class="flex items-center justify-between mb-4">
+    <div>
+      <h2 class="font-semibold text-slate-900">Paseczek obecności ({{.FilterDate}})</h2>
+      <p class="text-xs text-slate-500">Zielony pasek oznacza obecność ucznia w szkole (07:00 – 21:00). Najedź kursorem, aby zobaczyć szczegóły i skany rodziców.</p>
+    </div>
+  </div>
+  <div class="space-y-3">
+    <div class="grid grid-cols-12 text-[11px] font-mono text-slate-400 pl-44 pr-2">
+      <span class="col-span-2">07:00</span>
+      <span class="col-span-2">09:20</span>
+      <span class="col-span-2">11:40</span>
+      <span class="col-span-2">14:00</span>
+      <span class="col-span-2">16:20</span>
+      <span class="col-span-2 text-right">21:00</span>
+    </div>
+    {{range .Timeline}}
+    <div class="flex items-center gap-3">
+      <div class="w-44 shrink-0 text-sm font-medium text-slate-800 truncate" title="{{.StudentName}}">{{.StudentName}}</div>
+      <div class="flex-1 h-7 bg-slate-100 rounded-md relative overflow-hidden border border-slate-200">
+        {{range .Segments}}
+        <div
+          title="{{.Tooltip}}"
+          style="left: {{printf "%.2f" .LeftPct}}%; width: {{printf "%.2f" .WidthPct}}%;"
+          class="absolute top-1 bottom-1 rounded {{if .Ongoing}}bg-emerald-500 animate-pulse{{else}}bg-emerald-600{{end}} hover:bg-emerald-700 cursor-help transition">
+        </div>
+        {{end}}
+      </div>
+    </div>
+    {{else}}
+    <div class="text-sm text-slate-400 text-center py-4">Brak uczniów w wybranej klasie.</div>
+    {{end}}
+  </div>
+</div>
+{{else}}
+<div class="bg-sky-50 border border-sky-200 text-sky-900 rounded-xl px-4 py-3 text-xs mb-6">
+  Wybierz konkretną <strong>klasę</strong> w filtrze powyżej, aby wyświetlić graficzny <strong>Paseczek obecności (07:00 – 21:00)</strong>.
+</div>
+{{end}}
+
+<!-- Logs Table -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-sm">
+      <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+        <tr>
+          <th class="px-4 py-3 text-left">Data i godzina</th>
+          <th class="px-4 py-3 text-left">Osoba</th>
+          <th class="px-4 py-3 text-left">Typ / Klasa</th>
+          <th class="px-4 py-3 text-left">Kierunek</th>
+          <th class="px-4 py-3 text-left">Status</th>
+          <th class="px-4 py-3 text-left">Terminal</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {{range .Logs}}
+        <tr>
+          <td class="px-4 py-3 font-mono text-xs text-slate-600">{{formatDateTime .ScannedAt}}</td>
+          <td class="px-4 py-3 font-medium text-slate-900">{{.PersonName}}</td>
+          <td class="px-4 py-3 text-xs text-slate-600">{{personTypePL .PersonType}}{{if .ClassName}} • {{.ClassName}}{{end}}</td>
+          <td class="px-4 py-3 text-xs font-semibold">{{directionPL .Direction}}</td>
+          <td class="px-4 py-3 text-xs">
+            {{if eq .Status "ALLOWED"}}
+              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Dozwolone</span>
+            {{else}}
+              <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">Odmowa</span>
+              {{if .DenyReason}}<span class="text-rose-600 ml-1">{{.DenyReason}}</span>{{end}}
+            {{end}}
+          </td>
+          <td class="px-4 py-3 text-xs text-slate-500">{{if .Terminal}}{{.Terminal}}{{else}}—{{end}}</td>
+        </tr>
+        {{else}}
+        <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Brak logów spełniających kryteria.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

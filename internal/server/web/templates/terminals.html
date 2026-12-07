@@ -1,0 +1,85 @@
+{{define "title"}}Terminale — OSM Sosnowa{{end}}
+{{define "content"}}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Terminale skanujące</h1>
+  <p class="text-sm text-slate-500">Sparuj lokalny terminal portierni za pomocą 6-znakowego kodu wyświetlanego na jego ekranie.</p>
+</div>
+
+<form method="POST" action="/terminale/paruj" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm mb-6">
+  <h2 class="font-semibold text-slate-900 mb-3">Sparuj nowy terminal (kod Smart-TV)</h2>
+  <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Kod parowania (6 znaków)</label>
+      <input type="text" name="pairing_code" required maxlength="8" placeholder="np. A7K9P2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Nazwa terminala</label>
+      <input type="text" name="name" required placeholder="np. Wejście Główne" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Lokalizacja</label>
+      <input type="text" name="location" placeholder="np. Portiernia parter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Tryb kierunku</label>
+      <select name="default_direction" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <option value="AUTO">Automatyczny (naprzemiennie)</option>
+        <option value="IN">Tylko wejście (IN)</option>
+        <option value="OUT">Tylko wyjście (OUT)</option>
+      </select>
+    </div>
+    <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700">Sparuj terminal</button>
+  </div>
+</form>
+
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+  <table class="min-w-full divide-y divide-slate-200 text-sm">
+    <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+      <tr>
+        <th class="px-4 py-3 text-left">Nazwa / Lokalizacja</th>
+        <th class="px-4 py-3 text-left">Kod parowania</th>
+        <th class="px-4 py-3 text-left">Tryb</th>
+        <th class="px-4 py-3 text-left">Status</th>
+        <th class="px-4 py-3 text-left">Ostatnia synchronizacja</th>
+        <th class="px-4 py-3 text-right">Akcje</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {{range .Terminals}}
+      <tr>
+        <td class="px-4 py-3">
+          <div class="font-medium text-slate-900">{{if .Name}}{{.Name}}{{else}}(Oczekuje na parowanie){{end}}</div>
+          {{if .Location}}<div class="text-xs text-slate-500">{{.Location}}</div>{{end}}
+        </td>
+        <td class="px-4 py-3 font-mono text-xs">{{.PairingCode}}</td>
+        <td class="px-4 py-3 text-xs font-semibold">{{.DefaultDirection}}</td>
+        <td class="px-4 py-3 text-xs">
+          {{if .APIToken}}
+            {{if .IsOnline}}
+              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Online</span>
+            {{else}}
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">Sparowany</span>
+            {{end}}
+            {{if gt .PendingCount 0}}
+              <span class="ml-1 text-amber-700">(kolejka: {{.PendingCount}})</span>
+            {{end}}
+          {{else}}
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">Niesparowany</span>
+          {{end}}
+        </td>
+        <td class="px-4 py-3 text-xs text-slate-500 font-mono">
+          {{if .LastSyncAt}}{{formatDateTimePtr .LastSyncAt}}{{else}}—{{end}}
+        </td>
+        <td class="px-4 py-3 text-right">
+          <form method="POST" action="/terminale/{{.ID}}/usun" onsubmit="return confirm('Usunąć terminal?');">
+            <button type="submit" class="text-xs text-rose-600 hover:underline">Usuń</button>
+          </form>
+        </td>
+      </tr>
+      {{else}}
+      <tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Brak zarejestrowanych terminali.</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{end}}

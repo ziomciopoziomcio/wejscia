@@ -1,0 +1,77 @@
+{{define "title"}}Przepustki dla gości — OSM Sosnowa{{end}}
+{{define "content"}}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Przepustki tymczasowe i goście</h1>
+  <p class="text-sm text-slate-500">Generuj tymczasowe kody QR dla gości, serwisantów lub uczestników przesłuchań.</p>
+</div>
+
+<form method="POST" action="/goscie" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm mb-6">
+  <h2 class="font-semibold text-slate-900 mb-3">Nowa przepustka gościa</h2>
+  <div class="grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Etykieta / cel</label>
+      <input type="text" name="label" required placeholder="np. Konkurs / Serwis" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Imię i nazwisko gościa</label>
+      <input type="text" name="guest_name" required placeholder="Jan Nowak" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Ważna od</label>
+      <input type="date" name="valid_from" value="{{.Today}}" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Ważna do</label>
+      <input type="date" name="valid_until" value="{{.Today}}" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Godziny (od–do)</label>
+      <div class="flex gap-1">
+        <input type="time" name="start_time" value="07:00" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs">
+        <input type="time" name="end_time" value="21:00" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-xs">
+      </div>
+    </div>
+    <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">+ Utwórz</button>
+  </div>
+</form>
+
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+  <table class="min-w-full divide-y divide-slate-200 text-sm">
+    <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+      <tr>
+        <th class="px-4 py-3 text-left">Gość</th>
+        <th class="px-4 py-3 text-left">Cel / etykieta</th>
+        <th class="px-4 py-3 text-left">Okres ważności</th>
+        <th class="px-4 py-3 text-left">Status</th>
+        <th class="px-4 py-3 text-right">Akcje</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {{range .Guests}}
+      <tr>
+        <td class="px-4 py-3 font-medium">{{.GuestName}}</td>
+        <td class="px-4 py-3 text-slate-600">{{.Label}}</td>
+        <td class="px-4 py-3 text-xs font-mono">{{formatDate .ValidFrom}} – {{formatDate .ValidUntil}}</td>
+        <td class="px-4 py-3">
+          <form method="POST" action="/goscie/{{.ID}}/toggle">
+            <button type="submit" class="px-2 py-0.5 rounded text-xs font-semibold {{if .Active}}bg-emerald-100 text-emerald-800{{else}}bg-rose-100 text-rose-800{{end}}">
+              {{if .Active}}Aktywna{{else}}Nieaktywna{{end}}
+            </button>
+          </form>
+        </td>
+        <td class="px-4 py-3 text-right space-x-1 text-xs whitespace-nowrap">
+          <a href="/karta/{{.QRToken}}" target="_blank" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200">Karta</a>
+          <a href="/api/qr/badge/{{.QRToken}}.png" target="_blank" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200">PNG</a>
+          <a href="/api/pdf/osoba/GUEST/{{.ID}}" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200">PDF</a>
+          <form method="POST" action="/goscie/{{.ID}}/usun" class="inline" onsubmit="return confirm('Usunąć przepustkę?');">
+            <button type="submit" class="px-2 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100">Usuń</button>
+          </form>
+        </td>
+      </tr>
+      {{else}}
+      <tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Brak przepustek gościa.</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{end}}

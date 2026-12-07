@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="pl" class="h-full bg-slate-950 text-slate-100">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.TerminalName}} — Skaner QR OSM Sosnowa</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/static/jsQR.min.js"></script>
+</head>
+<body class="min-h-full flex flex-col">
+  <!-- Offline Banner -->
+  <div id="offline-banner" class="hidden bg-orange-600 text-white px-4 py-2.5 text-center text-sm font-bold tracking-wide shadow">
+    BRAK POŁĄCZENIA Z SERWEREM (TRYB OFFLINE) • Zapisano lokalnie: <span id="offline-pending">0</span> zdarzeń • Ostatnia synchronizacja: <span id="offline-last-sync">—</span>
+  </div>
+
+  <!-- Top Bar -->
+  <header class="bg-slate-900 border-b border-slate-800 px-5 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <span class="bg-emerald-500 text-slate-950 px-2 py-0.5 rounded text-xs font-extrabold">QR</span>
+      <div>
+        <div class="font-bold text-sm" id="term-name">{{.TerminalName}}</div>
+        <div class="text-xs text-slate-400">Tryb: <span id="term-dir">{{.DirectionMode}}</span> • <span id="sync-indicator" class="text-emerald-400">Połączono z serwerem</span></div>
+      </div>
+    </div>
+    <div class="text-right">
+      <div id="live-clock" class="text-2xl font-mono font-bold text-white">--:--:--</div>
+      <div class="text-[11px] text-slate-400">OSM Sosnowa • Portiernia</div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- Left: Camera & Manual/HID input -->
+    <div class="lg:col-span-5 space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-1.5">
+          <h2 class="text-sm font-semibold text-slate-200">Kamera USB / Czytnik</h2>
+          <select id="camera-select" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 max-w-[180px]"></select>
+        </div>
+        <div id="cam-debug" class="text-[11px] font-mono text-slate-400 mb-2.5 truncate">
+          Rozdzielczość: — • Ostatni odczyt: —
+        </div>
+        <div id="reader" class="relative w-full rounded-xl overflow-hidden bg-black flex items-center justify-center min-h-[220px] text-xs text-slate-500">
+          Inicjalizacja kamery...
+        </div>
+        <form id="manual-form" class="mt-3 flex gap-2">
+          <input id="manual-token" type="text" placeholder="Lub zeskanuj czytnikiem USB HID / wpisz kod..." class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+          <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium">Sprawdź</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Right: Big Alert + Recent Scans -->
+    <div class="lg:col-span-7 flex flex-col gap-4">
+      <div id="scan-alert" class="rounded-2xl border-2 border-slate-800 bg-slate-900 p-6 min-h-[170px] flex flex-col justify-center items-center text-center transition-all">
+        <div class="text-slate-400 text-lg font-medium">Gotowy do skanowania kodu QR</div>
+        <div class="text-xs text-slate-500 mt-1">Przyłóż kod ucznia, rodzica lub gościa do kamery lub czytnika</div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex-1">
+        <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-200">Ostatnie skany</h2>
+          <span class="text-xs text-slate-500">na żywo</span>
+        </div>
+        <div id="recent-list" class="divide-y divide-slate-800/80 max-h-[340px] overflow-y-auto">
+          <div class="p-6 text-center text-xs text-slate-500">Brak skanów w tej sesji.</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Live clock
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('live-clock').textContent = now.toLocaleTimeString('pl-PL');
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Web Audio API chimes
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playChime(status, direction) {
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (status === 'ALLOWED' && direction === 'OUT') {
+          // Descending two-tone chime for WYJŚCIE
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+          osc.frequency.setValueAtTime(523.25, audioCtx.currentTime + 0.09);
+          gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.35);
+        } else if (status === 'ALLOWED') {
+          // Ascending two-tone chime for WEJŚCIE
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, audioCtx.currentTime);
+          osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.08);
+          gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.35);
+        } else {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+          osc.frequency.setValueAtTime(160, audioCtx.currentTime + 0.14);
+          gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.45);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.45);
+        }
+      } catch (e) {}
+    }
+
+    function renderAlert(d) {
+      const box = document.getElementById('scan-alert');
+      const timeStr = new Date(d.scanned_at).toLocaleTimeString('pl-PL');
+      if (d.status === 'ALLOWED' && d.direction === 'OUT') {
+        box.className = 'rounded-2xl border-2 border-blue-400 bg-blue-600 text-white p-6 min-h-[170px] flex flex-col justify-center items-center text-center shadow-lg shadow-blue-950/50';
+        box.innerHTML = `
+          <div class="text-xs uppercase tracking-widest font-bold opacity-90">⬅️ ${escapeHTML(d.message)} • ${timeStr}</div>
+          <div class="text-3xl font-extrabold mt-1">${escapeHTML(d.person_name)}</div>
+          <div class="text-sm font-medium mt-1 opacity-95">${escapeHTML(d.role_label)} ${d.class_name ? '• Klasa: ' + escapeHTML(d.class_name) : ''}</div>
+        `;
+      } else if (d.status === 'ALLOWED') {
+        box.className = 'rounded-2xl border-2 border-emerald-400 bg-emerald-600 text-white p-6 min-h-[170px] flex flex-col justify-center items-center text-center shadow-lg shadow-emerald-950/50';
+        box.innerHTML = `
+          <div class="text-xs uppercase tracking-widest font-bold opacity-90">➡️ ${escapeHTML(d.message)} • ${timeStr}</div>
+          <div class="text-3xl font-extrabold mt-1">${escapeHTML(d.person_name)}</div>
+          <div class="text-sm font-medium mt-1 opacity-95">${escapeHTML(d.role_label)} ${d.class_name ? '• Klasa: ' + escapeHTML(d.class_name) : ''}</div>
+        `;
+      } else {
+        box.className = 'rounded-2xl border-2 border-red-400 bg-red-600 text-white p-6 min-h-[170px] flex flex-col justify-center items-center text-center shadow-lg shadow-red-950/50';
+        box.innerHTML = `
+          <div class="text-xs uppercase tracking-widest font-bold opacity-90">⛔ ${escapeHTML(d.message)} • ${timeStr}</div>
+          <div class="text-2xl font-extrabold mt-1">${escapeHTML(d.person_name)}</div>
+          <div class="text-sm font-semibold mt-1 bg-red-900/50 px-3 py-1 rounded-lg">${escapeHTML(d.deny_reason || 'Brak uprawnień')}</div>
+        `;
+      }
+      playChime(d.status, d.direction);
+    }
+
+    function prependRecent(d) {
+      const list = document.getElementById('recent-list');
+      if (list.children.length === 1 && list.children[0].textContent.includes('Brak skanów')) {
+        list.innerHTML = '';
+      }
+      const timeStr = new Date(d.scanned_at).toLocaleTimeString('pl-PL');
+      let badge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-red-500/20 text-red-300">⛔ ODMOWA</span>`;
+      if (d.status === 'ALLOWED' && d.direction === 'OUT') {
+        badge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-500/20 text-blue-300">⬅️ ${escapeHTML(d.message)}</span>`;
+      } else if (d.status === 'ALLOWED') {
+        badge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/20 text-emerald-300">➡️ ${escapeHTML(d.message)}</span>`;
+      }
+      const row = document.createElement('div');
+      row.className = 'px-4 py-2.5 flex items-center justify-between text-sm';
+      row.innerHTML = `
+        <div>
+          <div class="font-medium text-white">${escapeHTML(d.person_name)}</div>
+          <div class="text-xs text-slate-400">${escapeHTML(d.role_label)} ${d.class_name ? '• ' + escapeHTML(d.class_name) : ''} ${d.deny_reason ? '• <span class="text-rose-400">' + escapeHTML(d.deny_reason) + '</span>' : ''}</div>
+        </div>
+        <div class="text-right">
+          ${badge}
+          <div class="text-[11px] font-mono text-slate-500 mt-0.5">${timeStr}</div>
+        </div>
+      `;
+      list.prepend(row);
+      while (list.children.length > 25) list.lastChild.remove();
+    }
+
+    function updateSyncBanner(st) {
+      const banner = document.getElementById('offline-banner');
+      const ind = document.getElementById('sync-indicator');
+      if (st.online) {
+        banner.classList.add('hidden');
+        ind.textContent = 'Połączono z serwerem';
+        ind.className = 'text-emerald-400';
+      } else {
+        banner.classList.remove('hidden');
+        document.getElementById('offline-pending').textContent = st.pending_sync_count || 0;
+        document.getElementById('offline-last-sync').textContent = st.last_sync_at ? new Date(st.last_sync_at).toLocaleTimeString('pl-PL', {hour:'2-digit', minute:'2-digit'}) : 'brak';
+        ind.textContent = 'TRYB OFFLINE';
+        ind.className = 'text-orange-400 font-bold';
+      }
+      if (st.terminal_name) document.getElementById('term-name').textContent = st.terminal_name;
+      if (st.direction_mode) document.getElementById('term-dir').textContent = st.direction_mode;
+    }
+
+    async function submitScan(token) {
+      if (!token) return;
+      try {
+        await fetch('/api/local/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ qr_token: token })
+        });
+      } catch (e) {}
+    }
+
+    document.getElementById('manual-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('manual-token');
+      submitScan(inp.value.trim());
+      inp.value = '';
+    });
+
+    // USB HID keyboard-wedge listener
+    let hidBuffer = '';
+    let hidTimer = null;
+    document.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      if (e.key === 'Enter') {
+        if (hidBuffer.length >= 6) submitScan(hidBuffer);
+        hidBuffer = '';
+        return;
+      }
+      if (e.key.length === 1) {
+        hidBuffer += e.key;
+        clearTimeout(hidTimer);
+        hidTimer = setTimeout(() => { hidBuffer = ''; }, 150);
+      }
+    });
+
+    // Initial status + SSE
+    fetch('/api/local/status').then(r => r.json()).then(st => {
+      updateSyncBanner(st);
+      if (st.recent_scans) {
+        [...st.recent_scans].reverse().forEach(prependRecent);
+      }
+    });
+
+    const es = new EventSource('/api/local/events');
+    es.onmessage = (msg) => {
+      try {
+        const ev = JSON.parse(msg.data);
+        if (ev.type === 'scan_result' && ev.data && !ev.data.debounced) {
+          renderAlert(ev.data);
+          prependRecent(ev.data);
+        } else if (ev.type === 'sync_status' && ev.data) {
+          updateSyncBanner(ev.data);
+        }
+      } catch (e) {}
+    };
+
+    // Webcam QR Scanner (bundled jsQR on un-mirrored offscreen canvas)
+    let lastReadSnippet = '—';
+    function updateCamDebug(w, h, token) {
+      if (token) {
+        lastReadSnippet = token.length > 16 ? token.slice(0, 16) + '…' : token;
+      }
+      const el = document.getElementById('cam-debug');
+      if (el) {
+        const res = (w && h) ? `${w}×${h}` : '—';
+        el.textContent = `Rozdzielczość: ${res} • Ostatni odczyt: ${lastReadSnippet}`;
+      }
+    }
+
+    async function initCamera() {
+      const sel = document.getElementById('camera-select');
+      const readerEl = document.getElementById('reader');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        readerEl.textContent = 'Brak obsługi kamery w przeglądarce. Użyj czytnika USB HID.';
+        return;
+      }
+
+      const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+      const cams = devices.filter(d => d.kind === 'videoinput');
+      sel.innerHTML = '';
+      cams.forEach((c, idx) => {
+        const opt = document.createElement('option');
+        opt.value = c.deviceId;
+        opt.textContent = c.label || ('Kamera ' + (idx + 1));
+        sel.appendChild(opt);
+      });
+      const savedCam = localStorage.getItem('wejscia_camera_id');
+      if (savedCam && cams.some(c => c.deviceId === savedCam)) sel.value = savedCam;
+
+      sel.addEventListener('change', () => {
+        localStorage.setItem('wejscia_camera_id', sel.value);
+        location.reload();
+      });
+
+      const selectedDeviceId = sel.value || '';
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            deviceId: selectedDeviceId ? { exact: selectedDeviceId } : undefined,
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            focusMode: 'continuous'
+          }
+        });
+      } catch (e) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        } catch (err) {
+          readerEl.textContent = 'Brak dostępu do kamery. Użyj czytnika USB HID.';
+          return;
+        }
+      }
+
+      readerEl.innerHTML = `
+        <video id="qr-video" autoplay playsinline muted style="width: 100%; height: auto; max-height: 70vh; object-fit: contain; transform: scaleX(-1); display: block;"></video>
+        <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;">
+          <div style="width: 240px; height: 240px; border: 2px solid rgba(52, 211, 153, 0.75); border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.22);"></div>
+        </div>
+      `;
+
+      const video = document.getElementById('qr-video');
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+      setInterval(() => {
+        if (video.readyState !== video.HAVE_ENOUGH_DATA || !video.videoWidth || !video.videoHeight) return;
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          updateCamDebug(w, h, null);
+        }
+        ctx.drawImage(video, 0, 0, w, h);
+        const imageData = ctx.getImageData(0, 0, w, h);
+        if (typeof jsQR === 'function') {
+          const code = jsQR(imageData.data, w, h, { inversionAttempts: 'attemptBoth' });
+          if (code && code.data) {
+            updateCamDebug(w, h, code.data);
+            submitScan(code.data);
+          }
+        }
+      }, 120);
+    }
+    initCamera();
+
+    function escapeHTML(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+  </script>
+</body>
+</html>

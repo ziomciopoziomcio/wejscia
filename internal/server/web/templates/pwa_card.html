@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pl" class="h-full bg-slate-950">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Karta dostępu — {{.Info.FullName}}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-full flex items-center justify-center p-4 bg-slate-950 text-slate-900">
+  <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden">
+    <div class="bg-slate-900 text-white px-6 py-5 text-center">
+      <div class="text-xs uppercase tracking-wider text-emerald-400 font-bold">OSM I i II st. im. H. Wieniawskiego</div>
+      <div class="text-sm text-slate-300 mt-0.5">w Łodzi • Karta Dostępu</div>
+    </div>
+    <div class="p-6 text-center">
+      <div class="bg-white p-3 rounded-2xl border-2 border-slate-200 inline-block shadow-inner">
+        <img src="/api/qr/raw/{{.Info.Token}}.png" alt="Kod QR" class="w-60 h-60 mx-auto">
+      </div>
+      <h1 class="text-2xl font-bold mt-4 text-slate-900">{{.Info.FullName}}</h1>
+      <p class="text-sm text-slate-600 mt-1">Rola: <span class="font-semibold">{{.Info.RoleLabel}}</span></p>
+      {{if .Info.ClassName}}
+      <p class="text-sm text-slate-600">Klasa: <span class="font-semibold">{{.Info.ClassName}}</span></p>
+      {{end}}
+
+      {{if or .GoogleURL .AppleConfigured}}
+      <div class="mt-6 space-y-2">
+        {{if .GoogleURL}}
+        <a href="{{.GoogleURL}}" class="block w-full py-2.5 px-4 rounded-xl bg-slate-900 text-white font-semibold text-sm hover:bg-slate-800">
+          Dodaj do Google Wallet
+        </a>
+        {{end}}
+        {{if .AppleConfigured}}
+        <a href="/api/wallet/apple/{{.Info.Token}}.pkpass" class="block w-full py-2.5 px-4 rounded-xl bg-black text-white font-semibold text-sm hover:bg-slate-800">
+          Dodaj do Apple Wallet
+        </a>
+        {{end}}
+      </div>
+      {{end}}
+
+      <div class="mt-6 bg-slate-100 rounded-xl p-3 text-xs text-slate-600 text-left">
+        <strong>Wskazówka (iPhone / Android):</strong><br>
+        Zwiększ jasność ekranu przed przyłożeniem kodu do czytnika. Możesz zapisać tę stronę na ekranie głównym (Udostępnij &rarr; Do ekranu początkowego), aby mieć szybki dostęp.
+      </div>
+    </div>
+  </div>
+</body>
+</html>

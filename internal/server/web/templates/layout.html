@@ -1,0 +1,63 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="pl" class="h-full bg-slate-50">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{block "title" .}}System Kontroli Dostępu — OSM Sosnowa{{end}}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.14.8/dist/cdn.min.js"></script>
+</head>
+<body class="h-full text-slate-900">
+  <div class="min-h-full flex flex-col">
+    <nav class="bg-slate-900 text-white shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16">
+          <div class="flex items-center space-x-6">
+            <a href="/" class="flex items-center space-x-2 font-bold tracking-tight text-lg">
+              <span class="bg-emerald-500 text-slate-950 px-2 py-0.5 rounded text-xs font-extrabold">QR</span>
+              <span>OSM Sosnowa</span>
+            </a>
+            <div class="hidden md:flex items-center space-x-1 text-sm font-medium">
+              <a href="/" class="px-3 py-2 rounded-md hover:bg-slate-800 {{if eq .Nav "dashboard"}}bg-slate-800 text-emerald-400{{end}}">Pulpit</a>
+              {{if or .User.IsAdmin .User.IsWychowawca}}
+              <a href="/klasy" class="px-3 py-2 rounded-md hover:bg-slate-800 {{if eq .Nav "classes"}}bg-slate-800 text-emerald-400{{end}}">Klasy</a>
+              <a href="/logi" class="px-3 py-2 rounded-md hover:bg-slate-800 {{if eq .Nav "logs"}}bg-slate-800 text-emerald-400{{end}}">Logi i obecność</a>
+              {{end}}
+              {{if .User.IsAdmin}}
+              <a href="/reguly" class="px-3 py-2 rounded-md hover:bg-slate-800 {{if eq .Nav "rules"}}bg-slate-800 text-emerald-400{{end}}">Reguły dostępu</a>
+              <a href="/goscie" class="px-3 py-2 rounded-md hover:bg-slate-800 {{if eq .Nav "guests"}}bg-slate-800 text-emerald-400{{end}}">Goście</a>
+              <a href="/terminale" class="px-3 py-2 rounded-md hover:bg-slate-800 {{if eq .Nav "terminals"}}bg-slate-800 text-emerald-400{{end}}">Terminale</a>
+              {{end}}
+            </div>
+          </div>
+          <div class="flex items-center space-x-4 text-sm">
+            {{if .User}}
+            <span class="hidden sm:inline text-slate-300">{{.User.Name}}</span>
+            <a href="/auth/logout" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-md text-slate-200 border border-slate-700">Wyloguj</a>
+            {{end}}
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      {{if .Flash}}
+      <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        {{.Flash}}
+      </div>
+      {{end}}
+      {{if .Error}}
+      <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+        {{.Error}}
+      </div>
+      {{end}}
+      {{block "content" .}}{{end}}
+    </main>
+
+    <footer class="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">
+      Ogólnokształcąca Szkoła Muzyczna I i II st. im. H. Wieniawskiego w Łodzi • System Kontroli Dostępu
+    </footer>
+  </div>
+</body>
+</html>{{end}}

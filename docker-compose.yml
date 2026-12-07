@@ -1,0 +1,15 @@
+services:
+  wejscia-server:
+    build: .
+    container_name: wejscia-server
+    restart: unless-stopped
+    ports:
+      - "8094:8080"
+    env_file:
+      - .env
+    environment:
+      - SERVER_PORT=8080
+      - TZ=Europe/Warsaw
+    volumes:
+      - ./data:/app/data
+      - ./ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro

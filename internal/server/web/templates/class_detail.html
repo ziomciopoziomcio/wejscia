@@ -1,0 +1,271 @@
+{{define "title"}}Klasa {{.Class.Name}} — OSM Sosnowa{{end}}
+{{define "content"}}
+<div class="mb-4">
+  <a href="/klasy" class="text-xs font-medium text-slate-500 hover:text-slate-800">&larr; Powrót do listy klas</a>
+</div>
+
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Klasa: {{.Class.Name}}</h1>
+    {{if .Class.Description}}<p class="text-sm text-slate-500">{{.Class.Description}}</p>{{end}}
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="/api/pdf/klasa/{{.Class.ID}}" class="px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">
+      Pobierz PDF klasy (A4 2×5)
+    </a>
+    <button
+      hx-post="/api/email/klasa/{{.Class.ID}}"
+      hx-target="#bulk-email-status"
+      hx-swap="innerHTML"
+      class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">
+      Wyślij kody QR e-mailem do całej klasy
+    </button>
+  </div>
+</div>
+
+<div id="bulk-email-status" class="mb-4"></div>
+
+{{if .User.IsAdmin}}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+  <!-- Class Managers -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <h2 class="font-semibold text-slate-900 mb-3">Wychowawcy / Opiekunowie klasy</h2>
+    <div class="space-y-2 mb-4">
+      {{range .Managers}}
+      <div class="flex items-center justify-between text-sm bg-slate-50 px-3 py-2 rounded-lg">
+        <div>
+          <span class="font-medium">{{if .UserName}}{{.UserName}}{{else}}{{.UserEmail}}{{end}}</span>
+          {{if .UserEmail}}<span class="text-xs text-slate-500">({{.UserEmail}})</span>{{end}}
+        </div>
+        <form method="POST" action="/klasy/{{$.Class.ID}}/opiekunowie/{{.ID}}/usun">
+          <button type="submit" class="text-xs text-rose-600 hover:underline">Usuń</button>
+        </form>
+      </div>
+      {{else}}
+      <div class="text-xs text-slate-400">Brak przypisanych wychowawców.</div>
+      {{end}}
+    </div>
+    <form method="POST" action="/klasy/{{.Class.ID}}/opiekunowie" class="space-y-2 border-t border-slate-100 pt-3">
+      {{if .KnownUsers}}
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">Wybierz zalogowanego wcześniej użytkownika</label>
+        <select name="known_sub" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+          <option value="">-- wybierz z listy lub wpisz poniżej --</option>
+          {{range .KnownUsers}}
+          <option value="{{.Sub}}">{{.Name}} ({{.Email}})</option>
+          {{end}}
+        </select>
+      </div>
+      {{end}}
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <input type="email" name="user_email" placeholder="E-mail z Keycloak" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+        <input type="text" name="user_name" placeholder="Imię i nazwisko" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+      </div>
+      <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-medium hover:bg-slate-700">Przypisz wychowawcę</button>
+    </form>
+  </div>
+
+  <!-- Class Access Rules -->
+  <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <h2 class="font-semibold text-slate-900 mb-3">Reguły dostępu dla klasy (nadpisują globalne)</h2>
+    <div class="space-y-2 mb-4">
+      {{range .ClassRules}}
+      <div class="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-lg">
+        <div>
+          <span class="font-semibold">{{personTypePL .TargetGroup}}</span>:
+          dni {{.DaysOfWeek}} • {{.StartTime}}–{{.EndTime}} ({{directionPL .Direction}})
+        </div>
+        <form method="POST" action="/reguly/{{.ID}}/usun?redirect=/klasy/{{$.Class.ID}}">
+          <button type="submit" class="text-rose-600 hover:underline">Usuń</button>
+        </form>
+      </div>
+      {{else}}
+      <div class="text-xs text-slate-400">Obowiązują globalne reguły szkoły.</div>
+      {{end}}
+    </div>
+    <form method="POST" action="/reguly?redirect=/klasy/{{.Class.ID}}" class="grid grid-cols-2 sm:grid-cols-5 gap-2 border-t border-slate-100 pt-3">
+      <input type="hidden" name="scope" value="CLASS">
+      <input type="hidden" name="class_id" value="{{.Class.ID}}">
+      <select name="target_group" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+        <option value="STUDENT">Uczeń</option>
+        <option value="PARENT">Rodzic</option>
+      </select>
+      <input type="text" name="days_of_week" value="1,2,3,4,5" placeholder="1,2,3,4,5" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+      <input type="time" name="start_time" value="07:00" required class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+      <input type="time" name="end_time" value="20:30" required class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+      <button type="submit" class="rounded-lg bg-slate-800 text-white text-xs font-medium px-3 py-1.5 hover:bg-slate-700">Dodaj regułę</button>
+    </form>
+  </div>
+</div>
+{{end}}
+
+<!-- Add Student & CSV Import -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6" x-data="{ showImport: false }">
+  <form method="POST" action="/klasy/{{.Class.ID}}/uczniowie" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <h2 class="font-semibold text-slate-900 mb-3">Dodaj ucznia</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <input type="text" name="first_name" required placeholder="Imię" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+      <input type="text" name="last_name" required placeholder="Nazwisko" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+      <input type="email" name="email" placeholder="E-mail (opcjonalnie)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+    </div>
+    <div class="mt-3 flex items-center justify-between">
+      <button type="submit" class="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">+ Dodaj ucznia</button>
+      <button type="button" @click="showImport = !showImport" class="text-xs font-medium text-emerald-700 hover:underline">Import zbiorczy CSV</button>
+    </div>
+  </form>
+
+  <form method="POST" action="/klasy/{{.Class.ID}}/rodzice" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+    <h2 class="font-semibold text-slate-900 mb-3">Dodaj rodzica / opiekuna</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+      <select name="student_id" required class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+        <option value="">-- wybierz ucznia --</option>
+        {{range .Students}}
+        <option value="{{.ID}}">{{.FirstName}} {{.LastName}}</option>
+        {{end}}
+      </select>
+      <input type="text" name="relation" value="Rodzic" placeholder="Relacja (np. Mama, Tata)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <input type="text" name="first_name" required placeholder="Imię" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+      <input type="text" name="last_name" required placeholder="Nazwisko" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+      <input type="email" name="email" placeholder="E-mail" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+    </div>
+    <button type="submit" class="mt-3 px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">+ Dodaj rodzica</button>
+  </form>
+
+  <div x-show="showImport" x-cloak class="lg:col-span-2 bg-white rounded-xl border border-emerald-200 p-5 shadow-sm">
+    <h3 class="font-semibold text-slate-900 mb-2">Import zbiorczy CSV do klasy {{.Class.Name}}</h3>
+    <p class="text-xs text-slate-500 mb-3">
+      Format wiersza (separator średnik lub przecinek): <code>ImięUcznia;NazwiskoUcznia;EmailUcznia;ImięRodzica;NazwiskoRodzica;Relacja;EmailRodzica</code> (pola rodzica są opcjonalne).
+    </p>
+    <form method="POST" action="/klasy/{{.Class.ID}}/import-csv" enctype="multipart/form-data" class="space-y-3">
+      <textarea name="csv_text" rows="4" placeholder="Jan;Kowalski;jan@sosnowa.it;Anna;Kowalska;Mama;anna@example.com" class="w-full rounded-lg border border-slate-300 p-2.5 text-xs font-mono"></textarea>
+      <div class="flex items-center gap-3">
+        <input type="file" name="csv_file" accept=".csv,.txt" class="text-xs">
+        <button type="submit" class="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">Importuj CSV</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Students Table -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-6">
+  <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+    <h2 class="font-semibold text-slate-900">Uczniowie ({{len .Students}})</h2>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-sm">
+      <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+        <tr>
+          <th class="px-4 py-3 text-left">Uczeń</th>
+          <th class="px-4 py-3 text-left">E-mail</th>
+          <th class="px-4 py-3 text-left">Status QR</th>
+          <th class="px-4 py-3 text-left">Indywidualne godziny (JSON)</th>
+          <th class="px-4 py-3 text-right">Akcje</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {{range .Students}}
+        <tr>
+          <td class="px-4 py-3 font-medium text-slate-900">{{.FirstName}} {{.LastName}}</td>
+          <td class="px-4 py-3 text-slate-500 text-xs">{{if .Email}}{{.Email}}{{else}}—{{end}}</td>
+          <td class="px-4 py-3">
+            <form method="POST" action="/uczniowie/{{.ID}}/toggle">
+              <button type="submit" class="px-2 py-0.5 rounded text-xs font-semibold {{if .QRActive}}bg-emerald-100 text-emerald-800{{else}}bg-rose-100 text-rose-800{{end}}">
+                {{if .QRActive}}Aktywny{{else}}Nieaktywny{{end}}
+              </button>
+            </form>
+          </td>
+          <td class="px-4 py-3">
+            <form method="POST" action="/uczniowie/{{.ID}}/reguly" class="flex items-center gap-1">
+              <input type="text" name="custom_rules_json" value="{{.CustomRulesJSON}}" class="w-48 rounded border border-slate-200 px-2 py-1 text-xs font-mono" title='Np. [{"days":[1,2,3,4,5],"start_time":"08:00","end_time":"16:00","direction":"BOTH"}]'>
+              <button type="submit" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs">Zapisz</button>
+            </form>
+          </td>
+          <td class="px-4 py-3 text-right space-x-1 whitespace-nowrap text-xs">
+            <a href="/karta/{{.QRToken}}" target="_blank" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200">Karta</a>
+            <a href="/api/qr/badge/{{.QRToken}}.png" target="_blank" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200">PNG</a>
+            <a href="/api/qr/raw/{{.QRToken}}.svg" target="_blank" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200">SVG</a>
+            <a href="/api/pdf/osoba/STUDENT/{{.ID}}" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200">PDF</a>
+            {{if .Email}}
+            <form method="POST" action="/api/email/osoba/STUDENT/{{.ID}}" class="inline">
+              <button type="submit" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Wyślij e-mail</button>
+            </form>
+            {{end}}
+            <form method="POST" action="/uczniowie/{{.ID}}/regeneruj" class="inline" onsubmit="return confirm('Wygenerować nowy kod QR? Stary przestanie działać.');">
+              <button type="submit" class="px-2 py-1 rounded bg-amber-50 text-amber-700 hover:bg-amber-100">Nowy QR</button>
+            </form>
+            <form method="POST" action="/uczniowie/{{.ID}}/usun" class="inline" onsubmit="return confirm('Usunąć ucznia?');">
+              <button type="submit" class="px-2 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100">Usuń</button>
+            </form>
+          </td>
+        </tr>
+        {{else}}
+        <tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Brak uczniów w tej klasie.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Parents Table -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+  <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+    <h2 class="font-semibold text-slate-900">Rodzice i opiekunowie ({{len .Parents}})</h2>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-sm">
+      <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+        <tr>
+          <th class="px-4 py-3 text-left">Rodzic / Opiekun</th>
+          <th class="px-4 py-3 text-left">Uczeń</th>
+          <th class="px-4 py-3 text-left">E-mail</th>
+          <th class="px-4 py-3 text-left">Status QR</th>
+          <th class="px-4 py-3 text-left">Indywidualne godziny (JSON)</th>
+          <th class="px-4 py-3 text-right">Akcje</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {{range .Parents}}
+        <tr>
+          <td class="px-4 py-3 font-medium text-slate-900">{{.FirstName}} {{.LastName}} <span class="text-xs text-slate-500">({{.Relation}})</span></td>
+          <td class="px-4 py-3 text-slate-600 text-xs">{{.StudentName}}</td>
+          <td class="px-4 py-3 text-slate-500 text-xs">{{if .Email}}{{.Email}}{{else}}—{{end}}</td>
+          <td class="px-4 py-3">
+            <form method="POST" action="/rodzice/{{.ID}}/toggle">
+              <button type="submit" class="px-2 py-0.5 rounded text-xs font-semibold {{if .QRActive}}bg-emerald-100 text-emerald-800{{else}}bg-rose-100 text-rose-800{{end}}">
+                {{if .QRActive}}Aktywny{{else}}Nieaktywny{{end}}
+              </button>
+            </form>
+          </td>
+          <td class="px-4 py-3">
+            <form method="POST" action="/rodzice/{{.ID}}/reguly" class="flex items-center gap-1">
+              <input type="text" name="custom_rules_json" value="{{.CustomRulesJSON}}" class="w-48 rounded border border-slate-200 px-2 py-1 text-xs font-mono">
+              <button type="submit" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs">Zapisz</button>
+            </form>
+          </td>
+          <td class="px-4 py-3 text-right space-x-1 whitespace-nowrap text-xs">
+            <a href="/karta/{{.QRToken}}" target="_blank" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200">Karta</a>
+            <a href="/api/qr/badge/{{.QRToken}}.png" target="_blank" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200">PNG</a>
+            <a href="/api/pdf/osoba/PARENT/{{.ID}}" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200">PDF</a>
+            {{if .Email}}
+            <form method="POST" action="/api/email/osoba/PARENT/{{.ID}}" class="inline">
+              <button type="submit" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Wyślij e-mail</button>
+            </form>
+            {{end}}
+            <form method="POST" action="/rodzice/{{.ID}}/regeneruj" class="inline" onsubmit="return confirm('Wygenerować nowy kod QR?');">
+              <button type="submit" class="px-2 py-1 rounded bg-amber-50 text-amber-700 hover:bg-amber-100">Nowy QR</button>
+            </form>
+            <form method="POST" action="/rodzice/{{.ID}}/usun" class="inline" onsubmit="return confirm('Usunąć rodzica?');">
+              <button type="submit" class="px-2 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100">Usuń</button>
+            </form>
+          </td>
+        </tr>
+        {{else}}
+        <tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Brak przypisanych rodziców.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

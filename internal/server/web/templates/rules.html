@@ -1,0 +1,75 @@
+{{define "title"}}Reguły dostępu — OSM Sosnowa{{end}}
+{{define "content"}}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Globalne reguły dostępu</h1>
+  <p class="text-sm text-slate-500">
+    Hierarchia priorytetów: <strong>1. Nadpisanie indywidualne</strong> &rarr; <strong>2. Reguła klasy</strong> &rarr; <strong>3. Reguła globalna</strong>.
+  </p>
+</div>
+
+<form method="POST" action="/reguly" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm mb-6">
+  <h2 class="font-semibold text-slate-900 mb-3">Dodaj globalne okno czasowe</h2>
+  <input type="hidden" name="scope" value="GLOBAL">
+  <div class="grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Grupa</label>
+      <select name="target_group" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <option value="STUDENT">Uczeń</option>
+        <option value="PARENT">Rodzic</option>
+      </select>
+    </div>
+    <div class="sm:col-span-2">
+      <label class="block text-xs text-slate-500 mb-1">Dni tygodnia (1=Pn .. 7=Nd)</label>
+      <input type="text" name="days_of_week" value="1,2,3,4,5,6" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Od godziny</label>
+      <input type="time" name="start_time" value="07:00" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Do godziny</label>
+      <input type="time" name="end_time" value="20:30" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+    </div>
+    <div>
+      <label class="block text-xs text-slate-500 mb-1">Kierunek</label>
+      <select name="direction" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <option value="BOTH">Wejście i wyjście</option>
+        <option value="IN">Tylko wejście</option>
+        <option value="OUT">Tylko wyjście</option>
+      </select>
+    </div>
+  </div>
+  <button type="submit" class="mt-4 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">+ Dodaj regułę globalną</button>
+</form>
+
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+  <table class="min-w-full divide-y divide-slate-200 text-sm">
+    <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+      <tr>
+        <th class="px-4 py-3 text-left">Grupa</th>
+        <th class="px-4 py-3 text-left">Dni tygodnia</th>
+        <th class="px-4 py-3 text-left">Godziny</th>
+        <th class="px-4 py-3 text-left">Kierunek</th>
+        <th class="px-4 py-3 text-right">Akcje</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {{range .Rules}}
+      <tr>
+        <td class="px-4 py-3 font-semibold">{{personTypePL .TargetGroup}}</td>
+        <td class="px-4 py-3 font-mono text-xs">{{.DaysOfWeek}}</td>
+        <td class="px-4 py-3 font-mono">{{.StartTime}} – {{.EndTime}}</td>
+        <td class="px-4 py-3 text-xs">{{directionPL .Direction}}</td>
+        <td class="px-4 py-3 text-right">
+          <form method="POST" action="/reguly/{{.ID}}/usun">
+            <button type="submit" class="text-xs text-rose-600 hover:underline">Usuń</button>
+          </form>
+        </td>
+      </tr>
+      {{else}}
+      <tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Brak zdefiniowanych reguł globalnych.</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{end}}
